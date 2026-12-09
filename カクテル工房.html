@@ -1,0 +1,629 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>カクテル工房</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="中央のカクテルグラスに、ベース、リキュール、割り材、甘み、飾りの順で材料を選んで注いでいく、オリジナルカクテル作りのゲーム。5工程のあとシェイクすると、完成したカクテルにAIが名前と説明をつける。バーのカウンターを思わせる暗い色調。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* Layout: glass centred on a dark bar counter; six choices flank it on wide screens, stack below on phones. */
+:root {
+  --bg: #15101c;
+  --panel: #211a2d;
+  --panel-hi: #2a2139;
+  --ink: #f1e9dc;
+  --muted: #a99db6;
+  --line: rgba(241, 233, 220, .14);
+  --brass: #d9a95b;
+  --brass-ink: #1b1209;
+  --display: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --body: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 15px;
+  line-height: 1.7;
+  min-height: 100%;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.app { max-width: 1120px; margin: 0 auto; }
+h1, h2 { font-family: var(--display); font-weight: 700; margin: 0; text-wrap: balance; }
+button { font: inherit; color: inherit; }
+
+.top { display: grid; gap: 10px; justify-items: center; text-align: center; }
+h1 { font-size: clamp(1.9rem, 5vw, 2.6rem); letter-spacing: .12em; }
+.lead { margin: 0; color: var(--muted); max-width: 40em; text-wrap: balance; }
+
+.pips { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; }
+.pips li { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .85rem; }
+.pips .n {
+  width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  border: 1px solid var(--line); font-variant-numeric: tabular-nums; font-size: .78rem;
+}
+.pips li.on { color: var(--ink); }
+.pips li.on .n { border-color: var(--brass); color: var(--brass); }
+.pips li.done .n { background: var(--brass); border-color: var(--brass); color: var(--brass-ink); }
+@media (max-width: 899px) { .pips li:not(.on) .t { display: none; } }
+
+.stage {
+  margin-top: 26px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.prompt { grid-column: 1 / -1; text-align: center; min-height: 4.6em; }
+.prompt h2 { font-size: clamp(1.3rem, 3.6vw, 1.7rem); }
+.prompt p { margin: 4px 0 0; color: var(--muted); }
+
+.glassCol { grid-column: 1 / -1; position: relative; width: min(100%, 250px); margin: 0 auto; --glow-rgb: 217,169,91; }
+.glow {
+  position: absolute; inset: -4% -40% 6%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(var(--glow-rgb), .32), transparent 74%);
+}
+#glass { position: relative; display: block; width: 100%; height: auto; overflow: visible; }
+.chips { position: relative; list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 30px; }
+.chips li { display: flex; align-items: center; gap: 6px; padding: 2px 10px 2px 6px; border: 1px solid var(--line); border-radius: 99px; font-size: .78rem; color: var(--muted); }
+.chips i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); opacity: .95; box-shadow: inset 0 0 0 1px rgba(255,255,255,.4); }
+.chips svg { width: 18px; height: 14px; }
+
+.choices { display: contents; }
+.opt {
+  display: flex; align-items: center; gap: 12px; text-align: left; width: 100%;
+  padding: 10px 14px 10px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  cursor: pointer; transition: transform .15s ease, border-color .15s ease, background .15s ease;
+  animation: fadein .35s ease both;
+}
+.opt:nth-child(2) { animation-delay: .04s; } .opt:nth-child(3) { animation-delay: .08s; }
+.opt:nth-child(4) { animation-delay: .12s; } .opt:nth-child(5) { animation-delay: .16s; } .opt:nth-child(6) { animation-delay: .2s; }
+.opt:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--brass); background: var(--panel-hi); }
+.opt:focus-visible, .btn:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+.opt:disabled { cursor: default; opacity: .45; }
+.opt.picked:disabled { opacity: 1; border-color: var(--brass); }
+.opt .sw { width: 42px; height: 42px; flex: none; display: grid; place-items: center; }
+.opt .sw:not(.ic)::before {
+  content: ""; width: 28px; height: 28px; border-radius: 50%; background: var(--c); opacity: max(.7, var(--o));
+  box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.4), 0 0 14px -2px var(--c);
+}
+.opt .sw svg { width: 42px; height: 42px; overflow: visible; }
+.opt .tx { min-width: 0; flex: 1; display: grid; }
+.opt .nm { font-weight: 700; }
+.opt .nt { color: var(--muted); font-size: .78rem; line-height: 1.45; }
+.opt .key { color: var(--muted); font-size: .72rem; border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; font-variant-numeric: tabular-nums; }
+@media (hover: none) { .opt .key { display: none; } }
+
+.wide { grid-column: 1 / -1; justify-self: center; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
+  padding: 10px 22px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel);
+  transition: border-color .15s ease, background .15s ease;
+}
+.btn:hover:not(:disabled) { border-color: var(--brass); }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn.main { background: var(--brass); color: var(--brass-ink); border-color: var(--brass); font-weight: 700; }
+.btn.main:hover:not(:disabled) { background: #e6bb74; }
+.shake { font-size: 1.1rem; padding: 14px 40px; font-family: var(--display); letter-spacing: .2em; }
+.wait { display: flex; align-items: center; gap: 12px; color: var(--muted); padding: 14px 0; }
+.wait i { width: 8px; height: 8px; border-radius: 50%; background: var(--brass); animation: blink 1.1s ease-in-out infinite; }
+.wait i:nth-child(2) { animation-delay: .18s; } .wait i:nth-child(3) { animation-delay: .36s; }
+
+.result { display: contents; }
+.res { grid-column: 1 / -1; display: grid; gap: 12px; align-content: start; animation: fadein .6s ease both; min-width: 0; }
+.resA { text-align: center; justify-items: center; }
+.resA .label { color: var(--brass); font-size: .8rem; letter-spacing: .3em; }
+.resA h2 { font-size: clamp(1.7rem, 5vw, 2.3rem); line-height: 1.35; }
+.sub { margin: 0; color: var(--muted); font-style: italic; letter-spacing: .06em; }
+.desc { margin: 0; max-width: 28em; text-wrap: pretty; }
+.scene { margin: 0; color: var(--muted); font-size: .85rem; }
+.note { margin: 0; color: var(--muted); font-size: .8rem; max-width: 28em; }
+.acts { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 4px; }
+.resB h3 { font-family: var(--display); font-size: 1rem; margin: 0; color: var(--brass); letter-spacing: .1em; }
+.recipe { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.recipe li { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.recipe i { width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(255,255,255,.4); flex: none; }
+.recipe svg { width: 22px; height: 18px; flex: none; }
+.recipe .k { color: var(--muted); font-size: .75rem; width: 5.5em; flex: none; }
+.taste { display: grid; grid-template-columns: 4.5em 1fr; gap: 6px 12px; align-items: center; }
+.bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.bar span { height: 8px; border-radius: 2px; background: var(--line); }
+.bar span.f { background: var(--brass); }
+
+@media (min-width: 900px) {
+  .stage { grid-template-columns: minmax(0, 1fr) 360px minmax(0, 1fr); column-gap: 28px; }
+  .glassCol { grid-column: 2; grid-row: 2 / span 3; width: 100%; }
+  .opt:nth-child(-n+3) { grid-column: 1; }
+  .opt:nth-child(n+4) { grid-column: 3; }
+  .opt:nth-child(1), .opt:nth-child(4) { grid-row: 2; }
+  .opt:nth-child(2), .opt:nth-child(5) { grid-row: 3; }
+  .opt:nth-child(3), .opt:nth-child(6) { grid-row: 4; }
+  .opt { align-self: center; }
+  .wide { grid-column: 1 / -1; grid-row: 5; }
+  .resB { grid-column: 1; grid-row: 2 / span 3; align-self: center; }
+  .resA { grid-column: 3; grid-row: 2 / span 3; align-self: center; text-align: left; justify-items: start; }
+  .resA .acts { justify-content: flex-start; }
+}
+
+.shaking #glass { animation: shake .2s linear infinite; transform-origin: 50% 85%; }
+.dropin { animation: dropin .7s cubic-bezier(.2, .8, .3, 1) both; }
+.bub { animation: rise var(--d, 3s) ease-in infinite; animation-delay: var(--dl, 0s); }
+.tw { animation: tw 1.8s ease-in-out infinite; }
+@keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes dropin { from { opacity: 0; transform: translateY(-40px); } to { opacity: 1; transform: none; } }
+@keyframes rise { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: .85; } 100% { transform: translateY(calc(var(--h) * -1)); opacity: 0; } }
+@keyframes tw { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+@keyframes blink { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@keyframes shake {
+  0% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(-7px, -5px) rotate(-7deg); }
+  50% { transform: translate(6px, 3px) rotate(6deg); } 75% { transform: translate(-5px, 2px) rotate(-5deg); }
+  100% { transform: translate(0, 0) rotate(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .opt, .res, .dropin, .bub, .tw, .wait i, .shaking #glass { animation: none; }
+  .opt { transition: none; }
+}
+</style>
+
+<main class="app">
+  <header class="top">
+    <h1>カクテル工房</h1>
+    <p class="lead">グラスに材料を注いで、今夜だけの一杯を作ります。5つの工程のあと、AIが名前をつけます。</p>
+    <ol class="pips" id="pips" aria-label="工程"></ol>
+  </header>
+
+  <section class="stage" id="stage">
+    <div class="prompt" id="prompt" aria-live="polite">
+      <h2 id="roundTitle"></h2>
+      <p id="roundSub"></p>
+    </div>
+
+    <div class="glassCol" id="glassCol">
+      <div class="glow"></div>
+      <svg id="glass" viewBox="0 0 300 440" role="img" aria-label="カクテルグラス">
+        <defs>
+          <clipPath id="bowlClip"><path d="M40 80 L260 80 L150 214 Z"/></clipPath>
+          <linearGradient id="stemG" x1="0" x2="1">
+            <stop offset="0" stop-color="#fff" stop-opacity=".14"/>
+            <stop offset=".45" stop-color="#fff" stop-opacity=".6"/>
+            <stop offset="1" stop-color="#fff" stop-opacity=".1"/>
+          </linearGradient>
+        </defs>
+        <ellipse cx="150" cy="392" rx="104" ry="14" fill="#000" opacity=".4"/>
+        <path d="M40 80 L260 80 L150 214 Z" fill="#ffffff" fill-opacity=".05"/>
+        <g clip-path="url(#bowlClip)">
+          <g id="layers"><ellipse id="surface" cx="150" cy="214" rx="0" ry="5" fill="#ffffff" fill-opacity=".22" stroke="#ffffff" stroke-opacity=".35" stroke-width="1" visibility="hidden"/></g>
+          <g id="bubbles"></g>
+        </g>
+        <path d="M40 80 L260 80 L150 214 Z" fill="none" stroke="#ffffff" stroke-opacity=".65" stroke-width="2.5" stroke-linejoin="round"/>
+        <rect x="147" y="212" width="6" height="172" fill="url(#stemG)"/>
+        <ellipse cx="150" cy="384" rx="72" ry="11" fill="#ffffff" fill-opacity=".14" stroke="#ffffff" stroke-opacity=".5" stroke-width="2"/>
+        <path d="M58 90 L140 196" stroke="#ffffff" stroke-opacity=".32" stroke-width="3" stroke-linecap="round" fill="none"/>
+        <g id="front"></g>
+      </svg>
+      <ul class="chips" id="chips" aria-label="入れた材料"></ul>
+    </div>
+
+    <div class="choices" id="choices"></div>
+
+    <div class="result" id="result" hidden>
+      <section class="res resA">
+        <span class="label">本日の一杯</span>
+        <h2 id="resName"></h2>
+        <p class="sub" id="resSub"></p>
+        <p class="desc" id="resDesc"></p>
+        <p class="scene" id="resScene"></p>
+        <p class="note" id="resNote" hidden></p>
+        <div class="acts">
+          <button class="btn" id="btnRename" type="button">別の名前にする</button>
+          <button class="btn" id="btnCopy" type="button">レシピをコピー</button>
+          <button class="btn main" id="btnAgain" type="button">もう一杯つくる</button>
+        </div>
+      </section>
+      <section class="res resB">
+        <h3>レシピ</h3>
+        <ol class="recipe" id="resRecipe"></ol>
+        <h3>味わい</h3>
+        <div class="taste" id="resTaste"></div>
+      </section>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  'use strict';
+  const NS = 'http://www.w3.org/2000/svg';
+  const $ = (id) => document.getElementById(id);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---- garnish drawings (absolute coordinates on the glass, reused for icons) ---- */
+  function wheel(cx, cy, rim, pulp) {
+    let s = `<g transform="translate(${cx} ${cy}) rotate(-18)"><circle r="19" fill="${rim}"/><circle r="15.5" fill="${pulp}"/>`;
+    for (let k = 0; k < 8; k++) {
+      const a = k * Math.PI / 4;
+      s += `<line x1="0" y1="0" x2="${(15.5 * Math.cos(a)).toFixed(1)}" y2="${(15.5 * Math.sin(a)).toFixed(1)}" stroke="${rim}" stroke-width="1.4"/>`;
+    }
+    return s + `<circle r="2.4" fill="${rim}"/></g>`;
+  }
+  const FLAKES = [[120,112,7],[172,104,6],[146,132,8],[186,128,5],[128,152,6],[160,160,7],[150,100,5],[176,148,5]];
+  const gold = FLAKES.map(([x, y, r], i) =>
+    `<polygon class="tw" style="animation-delay:${(i * .23).toFixed(2)}s" fill="#f0c24b" points="${x},${y - r} ${x + r * .9},${y - r * .2} ${x + r * .4},${y + r * .8} ${x - r * .8},${y + r * .5} ${x - r},${y - r * .3}"/>`).join('');
+  const DRAW = {
+    lime:   { vb: '234 58 44 44',  d: wheel(256, 80, '#6aa626', '#c4e47c') },
+    orange: { vb: '234 58 44 44',  d: wheel(256, 80, '#e8821c', '#f7b755') },
+    cherry: { vb: '132 32 70 66',  d: '<path d="M152 82 C158 60 172 46 190 40" stroke="#5c8a2c" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="152" cy="84" r="10" fill="#b0102b"/><circle cx="148.5" cy="80.5" r="3" fill="#fff" opacity=".5"/>' },
+    mint:   { vb: '122 52 56 44',  d: '<path d="M150 90 L150 68" stroke="#2f7c4c" stroke-width="2"/><ellipse cx="139" cy="79" rx="14" ry="7" fill="#3f9e63" transform="rotate(-35 139 79)"/><ellipse cx="161" cy="77" rx="14" ry="7" fill="#55b97a" transform="rotate(30 161 77)"/><ellipse cx="150" cy="64" rx="13" ry="6.5" fill="#46ab6c" transform="rotate(-90 150 64)"/>' },
+    olive:  { vb: '90 40 126 90',  d: '<line x1="96" y1="46" x2="206" y2="122" stroke="#d9a95b" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="172" cy="99" rx="12" ry="9" fill="#8f9a2f" transform="rotate(35 172 99)"/><circle cx="178" cy="104" r="2.6" fill="#c2392b"/>' },
+    gold:   { vb: '106 90 96 80',  d: gold },
+  };
+
+  /* ---- ingredients: t = [甘み, 酸味, 苦み, 強さ] ---- */
+  const ROUNDS = [
+    { key: 'base', label: 'ベース', title: 'ベースを選ぶ', sub: 'カクテルの骨格になるお酒です', items: [
+      { name: 'ジン', note: 'ジュニパーの清涼な香り', color: '#cfe4ea', op: .55, t: [0,1,1,3] },
+      { name: 'ウォッカ', note: 'クセがなく何にでも合う', color: '#dfeaf0', op: .5, t: [0,0,0,3] },
+      { name: 'ホワイトラム', note: 'さとうきびの甘い香り', color: '#e8d9a8', op: .6, t: [1,0,0,3] },
+      { name: 'テキーラ', note: 'アガベの青く力強い風味', color: '#ecdc8a', op: .6, t: [0,1,1,3] },
+      { name: 'ウイスキー', note: '樽の香りと深いコク', color: '#c47a24', op: .85, t: [0,0,2,3] },
+      { name: 'ブランデー', note: '熟した果実のような香り', color: '#a24a1c', op: .85, t: [1,0,1,3] } ] },
+    { key: 'liqueur', label: 'リキュール', title: 'リキュールを加える', sub: '甘みと個性を足します', items: [
+      { name: 'オレンジキュラソー', note: '橙の皮のほろ苦い甘み', color: '#f29a2c', op: .8, t: [2,1,1,2] },
+      { name: 'ブルーキュラソー', note: '鮮やかな青と柑橘の香り', color: '#1e8fe0', op: .85, t: [2,1,0,2] },
+      { name: 'カシス', note: '濃厚な黒ぶどうの甘酸っぱさ', color: '#4d1240', op: .9, t: [2,1,1,1] },
+      { name: '抹茶リキュール', note: '茶葉の渋みとやさしい甘み', color: '#7aa14a', op: .85, t: [2,0,2,1] },
+      { name: '梅酒', note: '梅の酸味とまろやかな甘さ', color: '#d8a23e', op: .75, t: [2,2,0,1] },
+      { name: 'コーヒーリキュール', note: 'ほろ苦いローストの香り', color: '#2f1b12', op: .92, t: [2,0,3,1] } ] },
+    { key: 'mixer', label: '割り材', title: 'ジュースか割り材を注ぐ', sub: '酸味と爽やかさを決めます', items: [
+      { name: 'レモンジュース', note: 'きりっとした酸味', color: '#f2e35c', op: .7, t: [0,3,0,0] },
+      { name: 'クランベリー', note: '赤い果実の渋みと酸味', color: '#c2203f', op: .85, t: [1,2,0,0] },
+      { name: 'パイナップル', note: 'トロピカルな甘み', color: '#f4cf45', op: .8, t: [2,1,0,0] },
+      { name: 'グレープフルーツ', note: 'ほろ苦い柑橘', color: '#f48a6b', op: .8, t: [1,2,1,0] },
+      { name: 'ソーダ', note: 'しゅわっと軽やかに', color: '#e8f6ff', op: .35, fizz: 1, t: [0,0,0,0] },
+      { name: 'トニックウォーター', note: '炭酸とキニーネの苦み', color: '#dff0ea', op: .4, fizz: 1, t: [1,0,2,0] } ] },
+    { key: 'sweet', label: '甘み・香り', title: '甘みと香りを整える', sub: '仕上がりの方向がここで決まります', items: [
+      { name: 'シュガーシロップ', note: 'すっきり素直な甘さ', color: '#f1e8c9', op: .5, t: [3,0,0,0] },
+      { name: 'はちみつ', note: 'とろりと濃い花の甘み', color: '#e3a21a', op: .9, t: [3,0,0,0] },
+      { name: 'グレナデン', note: 'ざくろの赤と甘酸っぱさ', color: '#d0132d', op: .9, t: [3,1,0,0] },
+      { name: 'ミントシロップ', note: 'ひんやり清涼な香り', color: '#46d19b', op: .8, t: [2,0,0,0] },
+      { name: 'ジンジャーシロップ', note: 'ぴりっと温まる辛み', color: '#dcae55', op: .8, t: [2,0,2,0] },
+      { name: 'バニラクリーム', note: 'まろやかな口当たり', color: '#f6eedb', op: .95, t: [2,0,0,0] } ] },
+    { key: 'garnish', label: '飾り', title: '飾りを添える', sub: '最後はグラスを彩ります', items: [
+      { name: 'ライムの輪切り', note: '縁に爽やかな緑を', gid: 'lime', t: [0,1,0,0] },
+      { name: 'オレンジスライス', note: '縁に明るい橙を', gid: 'orange', t: [1,0,0,0] },
+      { name: 'チェリー', note: '水面に赤い一点を', gid: 'cherry', t: [1,0,0,0] },
+      { name: 'ミントの葉', note: '摘みたての香りを', gid: 'mint', t: [0,0,0,0] },
+      { name: 'オリーブ', note: 'ピックに刺して塩気を', gid: 'olive', t: [0,0,1,0] },
+      { name: '金箔', note: '液面にきらめきを', gid: 'gold', t: [0,0,0,0] } ] },
+  ];
+  ROUNDS[4].items.forEach((it) => { it.draw = DRAW[it.gid].d; it.vb = DRAW[it.gid].vb; });
+
+  /* ---- glass geometry: layer boundaries chosen so each pour looks roughly equal in volume ---- */
+  const YS = [214, 152, 126, 107, 90];
+  const surfRx = (y) => 110 - (y - 80) * (110 / 134);
+
+  const pips = $('pips'), roundTitle = $('roundTitle'), roundSub = $('roundSub');
+  const glassCol = $('glassCol'), chipsEl = $('chips'), choices = $('choices'), result = $('result');
+  const layersG = $('layers'), bubblesG = $('bubbles'), front = $('front'), surface = $('surface');
+
+  let ri = 0, busy = false, current = null;
+  const picks = [], layers = [];
+
+  const svgEl = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+  const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const rgbStr = (a) => `rgb(${a.map((v) => Math.round(v)).join(',')})`;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, reduce ? Math.min(ms, 40) : ms));
+  const ease = (t) => (t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+  function tween(ms, fn) {
+    if (reduce) { fn(1); return Promise.resolve(); }
+    return new Promise((res) => {
+      const t0 = performance.now();
+      const step = (now) => { const p = Math.min(1, (now - t0) / ms); fn(p); if (p < 1) requestAnimationFrame(step); else res(); };
+      requestAnimationFrame(step);
+    });
+  }
+
+  /* ---- mixing maths ---- */
+  function mix() {
+    let w = 0; const c = [0, 0, 0];
+    for (const l of layers) { w += l.op; for (let k = 0; k < 3; k++) c[k] += l.rgb[k] * l.op; }
+    return { rgb: c.map((v) => v / w), op: Math.min(.95, w / layers.length + .1) };
+  }
+  function updateGlow() {
+    glassCol.style.setProperty('--glow-rgb', layers.length ? mix().rgb.map(Math.round).join(',') : '217,169,91');
+  }
+  function taste() {
+    const s = [0, 0, 0, 0];
+    picks.forEach((p) => p.item.t.forEach((v, k) => { s[k] += v; }));
+    const div = [2, 1.6, 1.2, 1.5];
+    return s.map((v, k) => Math.max(1, Math.min(5, Math.round(v / div[k]))));
+  }
+  function hueWord([r, g, b]) {
+    r /= 255; g /= 255; b /= 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    let h = 0;
+    if (d) { h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; }
+    const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+    if (l < .2) return '黒檀';
+    if (s < .2) return l > .7 ? '白銀' : '灰青';
+    if (h < 15 || h >= 345) return '紅';
+    if (h < 40) return '琥珀';
+    if (h < 65) return '黄金';
+    if (h < 160) return '翠';
+    if (h < 200) return '碧';
+    if (h < 255) return '藍';
+    if (h < 290) return '紫';
+    return '薔薇';
+  }
+
+  /* ---- UI rendering ---- */
+  function renderPips() {
+    pips.replaceChildren(...ROUNDS.map((R, i) => {
+      const li = document.createElement('li');
+      li.className = i < ri ? 'done' : i === ri ? 'on' : '';
+      const n = document.createElement('span'); n.className = 'n'; n.textContent = String(i + 1);
+      const t = document.createElement('span'); t.className = 't'; t.textContent = R.label;
+      li.append(n, t); return li;
+    }));
+  }
+  function iconSvg(it) {
+    return `<svg viewBox="${it.vb}" aria-hidden="true">${it.draw}</svg>`;
+  }
+  function renderChips() {
+    chipsEl.replaceChildren(...picks.map((p) => {
+      const li = document.createElement('li');
+      if (p.item.draw) { const w = document.createElement('span'); w.innerHTML = iconSvg(p.item); li.append(w.firstChild); }
+      else { const i = document.createElement('i'); i.style.setProperty('--c', p.item.color); li.append(i); }
+      li.append(document.createTextNode(p.item.name)); return li;
+    }));
+  }
+  function optButton(it, k) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'opt';
+    const sw = document.createElement('span'); sw.className = 'sw';
+    if (it.draw) { sw.classList.add('ic'); sw.innerHTML = iconSvg(it); }
+    else { sw.style.setProperty('--c', it.color); sw.style.setProperty('--o', it.op); }
+    const tx = document.createElement('span'); tx.className = 'tx';
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = it.name;
+    const nt = document.createElement('span'); nt.className = 'nt'; nt.textContent = it.note;
+    tx.append(nm, nt);
+    const key = document.createElement('span'); key.className = 'key'; key.textContent = String(k + 1);
+    b.append(sw, tx, key);
+    b.addEventListener('click', () => { b.classList.add('picked'); choose(it); });
+    return b;
+  }
+  function renderRound() {
+    const R = ROUNDS[ri];
+    roundTitle.textContent = R.title; roundSub.textContent = R.sub;
+    choices.replaceChildren(...R.items.map(optButton));
+  }
+  function renderShake() {
+    roundTitle.textContent = 'シェイクして仕上げる';
+    roundSub.textContent = 'ここまでの材料を、グラスの中でひとつに混ぜます';
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn main shake wide'; b.textContent = 'シェイクする';
+    b.addEventListener('click', shake);
+    choices.replaceChildren(b);
+  }
+  function waitBox(msg) {
+    const d = document.createElement('div'); d.className = 'wait wide';
+    d.append(document.createElement('i'), document.createElement('i'), document.createElement('i'));
+    const s = document.createElement('span'); s.textContent = msg; d.append(s); return d;
+  }
+
+  /* ---- pouring ---- */
+  async function pour(it) {
+    const i = layers.length, yb = YS[i], yt = YS[i + 1];
+    const rect = svgEl('rect', { x: 0, width: 300, y: yb, height: 0, fill: it.color, 'fill-opacity': it.op });
+    layersG.appendChild(rect);
+    layersG.appendChild(surface);
+    surface.setAttribute('visibility', 'visible');
+    const stream = svgEl('rect', { x: 146, width: 8, rx: 4, y: 6, height: 0, fill: it.color, 'fill-opacity': Math.max(.75, it.op) });
+    front.appendChild(stream);
+    layers.push({ el: rect, rgb: hex(it.color), op: it.op });
+    const setSurface = (y) => { surface.setAttribute('cy', y); surface.setAttribute('rx', Math.max(0, surfRx(y))); };
+    setSurface(yb);
+    await tween(300, (p) => stream.setAttribute('height', (yb - 6) * ease(p)));
+    await tween(1000, (p) => {
+      const top = yb + (yt - yb) * ease(p);
+      rect.setAttribute('y', top); rect.setAttribute('height', yb - top);
+      stream.setAttribute('height', top - 6); setSurface(top);
+    });
+    await tween(260, (p) => { stream.setAttribute('y', 6 + (yt - 6) * p); stream.setAttribute('height', (yt - 6) * (1 - p)); });
+    stream.remove();
+    if (it.fizz) {
+      for (let k = 0; k < 12; k++) {
+        const cy = 130 + Math.random() * 70;
+        const cx = 150 + (Math.random() * 2 - 1) * surfRx(cy) * .7;
+        const c = svgEl('circle', { cx: cx.toFixed(1), cy: cy.toFixed(1), r: (1.4 + Math.random() * 2).toFixed(1), fill: '#fff', class: 'bub' });
+        c.style.setProperty('--h', (cy - yt) + 'px');
+        c.style.setProperty('--d', (2.2 + Math.random() * 2.4).toFixed(1) + 's');
+        c.style.setProperty('--dl', (Math.random() * 3).toFixed(1) + 's');
+        bubblesG.appendChild(c);
+      }
+    }
+  }
+  async function addGarnish(it) {
+    const g = svgEl('g', { class: 'garnish dropin' });
+    g.innerHTML = it.draw;
+    front.appendChild(g);
+    await sleep(800);
+  }
+  async function choose(it) {
+    if (busy || ri >= ROUNDS.length) return;
+    busy = true;
+    choices.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    const R = ROUNDS[ri];
+    picks.push({ round: R, item: it });
+    if (R.key === 'garnish') await addGarnish(it); else await pour(it);
+    updateGlow(); renderChips();
+    ri++; renderPips();
+    if (ri < ROUNDS.length) renderRound(); else renderShake();
+    busy = false;
+  }
+
+  /* ---- shake, then name ---- */
+  async function shake() {
+    if (busy) return;
+    busy = true;
+    const m = mix();
+    const from = layers.map((l) => ({ rgb: l.rgb.slice(), op: l.op }));
+    choices.replaceChildren();
+    roundTitle.textContent = 'シェイク中'; roundSub.textContent = '';
+    glassCol.classList.add('shaking');
+    await tween(1500, (p) => {
+      const e = ease(p);
+      layers.forEach((l, i) => {
+        l.el.setAttribute('fill', rgbStr(from[i].rgb.map((v, k) => v + (m.rgb[k] - v) * e)));
+        l.el.setAttribute('fill-opacity', from[i].op + (m.op - from[i].op) * e);
+      });
+    });
+    glassCol.classList.remove('shaking');
+    roundTitle.textContent = '名前を考えています';
+    roundSub.textContent = 'AIのバーテンダーがレシピを眺めています';
+    choices.replaceChildren(waitBox('少しお待ちください'));
+    const res = await nameIt(null);
+    showResult(res);
+    busy = false;
+  }
+
+  const sampleReady = (async () => {
+    try { return (await window.claude?.use?.('sample')) || null; } catch (e) { return null; }
+  })();
+
+  async function askAI(avoid) {
+    const sample = await sampleReady;
+    if (!sample) throw { code: 'unavailable' };
+    const t = taste();
+    const lines = picks.map((p) => `・${p.round.label}: ${p.item.name}`).join('\n');
+    const prompt = `あなたは想像力豊かなバーテンダーです。お客さんが自由に混ぜて作ったオリジナルカクテルに名前をつけてください。
+
+材料（入れた順）:
+${lines}
+仕上がりの色: ${hueWord(mix().rgb)}
+味の傾向（5段階）: 甘み${t[0]} / 酸味${t[1]} / 苦み${t[2]} / アルコールの強さ${t[3]}
+
+条件:
+- name: 日本語の名前、3〜14文字。材料の個性や色合いを映した、覚えやすい名前にする。既存の有名カクテル名は使わない。
+- subtitle: 英語の副題、2〜5語。
+- description: 味と香りを想像させる日本語の説明、2文、合計90字以内。
+- scene: おすすめの飲むシーン、20字以内。
+${avoid ? `- 「${avoid}」とは違う名前にする。\n` : ''}次の形のJSONだけを返してください。
+{"name":"","subtitle":"","description":"","scene":""}`;
+    const d = await sample.json(prompt, avoid ? { modelTier: 'quick', cache: false } : { modelTier: 'quick' });
+    if (!d || typeof d.name !== 'string' || !d.name.trim()) throw { code: 'invalid_json' };
+    const cut = (v, n) => String(v || '').trim().slice(0, n);
+    return { name: cut(d.name, 24), subtitle: cut(d.subtitle, 48), description: cut(d.description, 160), scene: cut(d.scene, 40), source: 'ai' };
+  }
+  function localName() {
+    const nouns = ['庭園', '雪原', '潮風', '陽炎', '夜想曲', '天鵞絨'];
+    const bi = ROUNDS[0].items.findIndex((x) => x === picks[0].item);
+    const t = taste();
+    const scene = t[3] >= 4 ? 'ゆっくり味わう夜に' : t[0] >= 4 ? 'デザート代わりに' : t[1] >= 4 ? '食前の一杯に' : '気の置けない友人と';
+    const [b, l, m, s, g] = picks.map((p) => p.item.name);
+    return {
+      name: `${hueWord(mix().rgb)}の${nouns[bi]}`,
+      subtitle: `${b} & ${l} Special`,
+      description: `${b}を軸に、${l}、${m}、${s}を重ねた一杯。${g}を添えて仕上げました。`,
+      scene, source: 'local',
+    };
+  }
+  async function nameIt(avoid) {
+    try { return await askAI(avoid); }
+    catch (e) {
+      const f = localName();
+      f.note = e && e.code === 'rate_limited'
+        ? 'AIの利用上限に達したため、おまかせの名前で出しました。しばらくしてから「別の名前にする」を試せます。'
+        : 'AIでの命名が使えなかったため、おまかせの名前で出しました。';
+      return f;
+    }
+  }
+
+  function showResult(res) {
+    current = res;
+    $('resName').textContent = res.name;
+    $('resSub').textContent = res.subtitle;
+    $('resDesc').textContent = res.description;
+    $('resScene').textContent = res.scene ? 'おすすめ: ' + res.scene : '';
+    const note = $('resNote');
+    note.hidden = !res.note; note.textContent = res.note || '';
+    $('btnRename').hidden = false;
+
+    $('resRecipe').replaceChildren(...picks.map((p) => {
+      const li = document.createElement('li');
+      if (p.item.draw) { const w = document.createElement('span'); w.innerHTML = iconSvg(p.item); li.append(w.firstChild); }
+      else { const i = document.createElement('i'); i.style.setProperty('--c', p.item.color); li.append(i); }
+      const k = document.createElement('span'); k.className = 'k'; k.textContent = p.round.label;
+      const n = document.createElement('span'); n.textContent = p.item.name;
+      li.append(k, n); return li;
+    }));
+    const t = taste();
+    const rows = [];
+    ['甘み', '酸味', '苦み', '強さ'].forEach((lab, k) => {
+      const l = document.createElement('span'); l.textContent = lab;
+      const bar = document.createElement('div'); bar.className = 'bar';
+      for (let j = 0; j < 5; j++) { const s = document.createElement('span'); if (j < t[k]) s.className = 'f'; bar.append(s); }
+      rows.push(l, bar);
+    });
+    $('resTaste').replaceChildren(...rows);
+
+    choices.replaceChildren();
+    roundTitle.textContent = '完成しました'; roundSub.textContent = '';
+    result.hidden = false;
+    if (matchMedia('(max-width: 899px)').matches) {
+      document.querySelector('.resA').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+    }
+  }
+
+  $('btnRename').addEventListener('click', async () => {
+    if (busy) return;
+    busy = true;
+    const btn = $('btnRename'), nameEl = $('resName'), old = current;
+    btn.disabled = true; nameEl.textContent = '考え中…';
+    try {
+      const r = await askAI(old.name);
+      showResult(r);
+    } catch (e) {
+      nameEl.textContent = old.name;
+      const note = $('resNote'); note.hidden = false;
+      note.textContent = e && e.code === 'rate_limited'
+        ? 'AIの利用上限に達しました。しばらくしてからもう一度試してください。'
+        : 'AIでの命名が使えませんでした。今の名前のままにしています。';
+    }
+    btn.disabled = false; busy = false;
+  });
+  $('btnCopy').addEventListener('click', async () => {
+    const text = `${current.name}（${current.subtitle}）\n` + picks.map((p) => `${p.round.label}: ${p.item.name}`).join(' / ');
+    const btn = $('btnCopy');
+    try { await navigator.clipboard.writeText(text); btn.textContent = 'コピーしました'; }
+    catch (e) {
+      const sel = getSelection(); const r = document.createRange();
+      r.selectNodeContents(document.querySelector('.resB')); sel.removeAllRanges(); sel.addRange(r);
+      btn.textContent = '表示を選択しました';
+    }
+    setTimeout(() => { btn.textContent = 'レシピをコピー'; }, 2200);
+  });
+  $('btnAgain').addEventListener('click', () => {
+    if (busy) return;
+    layers.length = 0; picks.length = 0; current = null;
+    layersG.replaceChildren(surface); surface.setAttribute('visibility', 'hidden');
+    bubblesG.replaceChildren(); front.replaceChildren();
+    result.hidden = true; ri = 0;
+    updateGlow(); renderChips(); renderPips(); renderRound();
+    $('stage').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (busy || ri >= ROUNDS.length || e.ctrlKey || e.metaKey || e.altKey) return;
+    const n = parseInt(e.key, 10);
+    if (n >= 1 && n <= 6) { const b = choices.querySelectorAll('.opt')[n - 1]; if (b && !b.disabled) b.click(); }
+  });
+
+  renderPips(); renderRound(); updateGlow();
+})();
+</script>
+
+</body></html>
