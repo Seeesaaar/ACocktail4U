@@ -467,6 +467,7 @@ ${avoid ? `- 「${avoid}」とは違う名前にする。\n` : ''}次の形のJS
 </script>
 
 
+
 <footer class="site-footer">
   <div class="footer-inner">
 
@@ -493,7 +494,7 @@ ${avoid ? `- 「${avoid}」とは違う名前にする。\n` : ''}次の形のJS
          href="https://x.com/Traintionary"
          target="_blank"
          rel="noopener noreferrer">
-        <span>&ensp;X</span>
+        <span>X</span>
         <span class="external-icon">↗</span>
       </a>
 
@@ -501,13 +502,19 @@ ${avoid ? `- 「${avoid}」とは違う名前にする。\n` : ''}次の形のJS
          href="https://github.com/Seeesaaar"
          target="_blank"
          rel="noopener noreferrer">
-        <span>&ensp;GitHub</span>
+        <span>GitHub</span>
         <span class="external-icon">↗</span>
       </a>
 
     </nav>
   </div>
 </footer>
+
+<script>
+  document.getElementById("year").textContent =
+    new Date().getFullYear();
+</script>
+
 
 <script>
   document.getElementById("year").textContent =
