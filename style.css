@@ -189,7 +189,7 @@ h1 { font-size: clamp(1.9rem, 5vw, 2.6rem); letter-spacing: .12em; }
 }
 
 .footer-brand span {
-  color: var(--accent, #8b7cff);
+  color: #fff;
 }
 
 .footer-copy {
